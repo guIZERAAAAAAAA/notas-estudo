@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerenciador de RPG</title>
+<style>
+  :root{
+    --bg:#14121a; --panel:#1e1b27; --panel2:#272333; --borda:#3a3450;
+    --texto:#e9e6f2; --suave:#9b94b3; --ouro:#e0b84c;
+    --vida:#d9534f; --mana:#4a8fe0; --furt:#8a6fd1; --ok:#4caf7a; --dano:#e8793a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--texto);font-family:system-ui,Segoe UI,Arial,sans-serif;}
+  header{padding:14px 20px;background:#0e0c13;border-bottom:1px solid var(--borda);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px;color:var(--ouro)}
+  nav{display:flex;gap:6px;flex-wrap:wrap}
+  nav button{background:var(--panel);color:var(--texto);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:14px}
+  nav button.ativo{background:var(--ouro);color:#201a05;border-color:var(--ouro);font-weight:700}
+  main{padding:18px;max-width:1200px;margin:auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--borda);border-radius:12px;padding:14px}
+  .card h3{margin:0 0 4px;font-size:18px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:var(--panel2);color:var(--suave);margin-right:4px}
+  .tag.monstro{background:#4a1d1d;color:#ff9c9c}
+  .tag.heroi{background:#1d3a2a;color:#9cf0bf}
+  .barra{height:14px;background:#0e0c13;border-radius:7px;overflow:hidden;margin:3px 0 8px;position:relative}
+  .barra>div{height:100%;transition:width .3s}
+  .barra span{position:absolute;inset:0;font-size:10px;text-align:center;line-height:14px;color:#fff;text-shadow:0 0 3px #000}
+  .vida>div{background:var(--vida)} .mana>div{background:var(--mana)} .furt>div{background:var(--furt)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+  .stat{background:var(--panel2);border-radius:8px;padding:6px;text-align:center}
+  .stat b{display:block;font-size:18px}
+  .stat small{color:var(--suave);font-size:11px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  button.b{background:var(--panel2);color:var(--texto);border:1px solid var(--borda);padding:6px 10px;border-radius:7px;cursor:pointer;font-size:13px}
+  button.b:hover{border-color:var(--ouro)}
+  button.b.dano{background:#4a2a14;border-color:var(--dano)}
+  button.b.cura{background:#143a26;border-color:var(--ok)}
+  button.b.perigo{background:#4a1d1d;border-color:var(--vida)}
+  button.b.pri{background:var(--ouro);color:#201a05;border-color:var(--ouro);font-weight:700}
+  form label{display:block;font-size:12px;color:var(--suave);margin:8px 0 2px}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--borda);color:var(--texto);padding:8px;border-radius:7px;font-size:14px}
+  .linha{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px;border-bottom:1px solid var(--borda);text-align:left}
+  th{color:var(--suave);font-weight:600;position:sticky;top:0;background:var(--panel)}
+  .tabela{max-height:520px;overflow:auto;background:var(--panel);border:1px solid var(--borda);border-radius:12px}
+  .vazio{color:var(--suave);text-align:center;padding:40px}
+  .modal-fundo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .modal-fundo.aberto{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--borda);border-radius:14px;padding:18px;width:100%;max-width:560px;max-height:90vh;overflow:auto}
+  .modal h2{margin-top:0;color:var(--ouro)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+  .toolbar input,.toolbar select{width:auto;min-width:160px}
+  .log-dano{color:var(--dano)} .log-cura{color:var(--ok)} .log-item{color:var(--ouro)} .log-outro{color:var(--suave)}
+  .inv{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .item{background:var(--panel2);border:1px solid var(--borda);border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer}
+  .item:hover{border-color:var(--vida)}
+  .mortos{opacity:.55;filter:grayscale(.7)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔️ Gerenciador de RPG</h1>
+  <nav id="nav">
+    <button data-aba="personagens" class="ativo">Personagens</button>
+    <button data-aba="monstros">Monstros</button>
+    <button data-aba="banco">🏦 Banco (Registros)</button>
+    <button data-aba="dados">🎲 Dados</button>
+  </nav>
+</header>
+
+<main id="conteudo"></main>
+
+<div class="modal-fundo" id="modalFundo"><div class="modal" id="modal"></div></div>
+
+<script>
+/* ================== DADOS ================== */
+const CHAVE = 'rpg_manager_v1';
+let db = { entidades: [], banco: [] };
+
+function carregar(){
+  try{ const d = JSON.parse(localStorage.getItem(CHAVE)); if(d) db = d; }catch(e){}
+}
+function salvar(){ localStorage.setItem(CHAVE, JSON.stringify(db)); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function agora(){ return new Date().toLocaleString('pt-BR'); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function clamp(v,min,max){ return Math.max(min,Math.min(max,v)); }
+
+/* ================== BANCO (REGISTROS) ================== */
+function registrar(tipo, entidade, texto, valor){
+  db.banco.unshift({
+    id: uid(), data: agora(), tipo,
+    entidadeId: entidade.id, entidade: entidade.nome,
+    texto, valor: valor ?? null
+  });
+  if(db.banco.length > 2000) db.banco.length = 2000;
+}
+
+/* ================== AÇÕES ================== */
+function receberDano(id, qtd, tipoDano, origem){
+  const e = achar(id); if(!e) return;
+  qtd = Math.max(0, Math.floor(qtd));
+  // Defesa reduz o dano físico
+  let final = qtd;
+  if(tipoDano === 'fisico') final = Math.max(0, qtd - e.defesa);
+  const antes = e.vida;
+  e.vida = clamp(e.vida - final, 0, e.vidaMax);
+  registrar('dano', e,
+    `Recebeu ${final} de dano ${tipoDano}` + (final!==qtd?` (bruto ${qtd}, defesa ${e.defesa})`:'') +
+    (origem?` de ${origem}`:'') + `. Vida: ${antes} → ${e.vida}` + (e.vida===0?' 💀 CAIU!':''), final);
+  salvar(); render();
+}
+function curar(id, qtd){
+  const e = achar(id); if(!e) return;
+  qtd = Math.max(0, Math.floor(qtd));
+  const antes = e.vida;
+  e.vida = clamp(e.vida + qtd, 0, e.vidaMax);
+  registrar('cura', e, `Curou ${e.vida-antes} de vida. Vida: ${antes} → ${e.vida}`, e.vida-antes);
+  salvar(); render();
+}
+function gastarMana(id, qtd, nomeMagia){
+  const e = achar(id); if(!e) return false;
+  if(e.mana < qtd){ alert('Mana insuficiente!'); return false; }
+  e.mana -= qtd;
+  registrar('magia', e, `Usou ${nomeMagia||'magia'} (-${qtd} mana). Mana: ${e.mana}/${e.manaMax}`, qtd);
+  salvar(); render(); return true;
+}
+function recuperarMana(id, qtd){
+  const e = achar(id); if(!e) return;
+  const antes = e.mana;
+  e.mana = clamp(e.mana + qtd, 0, e.manaMax);
+  registrar('mana', e, `Recuperou ${e.mana-antes} de mana. Mana: ${antes} → ${e.mana}`, e.mana-antes);
+  salvar(); render();
+}
+function darItem(id, nome, qtd, desc){
+  const e = achar(id); if(!e) return;
+  qtd = Math.max(1, Math.floor(qtd||1));
+  const ja = e.inventario.find(i=>i.nome.toLowerCase()===nome.toLowerCase());
+  if(ja) ja.qtd += qtd; else e.inventario.push({nome, qtd, desc: desc||''});
+  registrar('item', e, `Recebeu item: ${qtd}x ${nome}${desc?' ('+desc+')':''}`, qtd);
+  salvar(); render();
+}
+function tirarItem(id, nome, qtd){
+  const e = achar(id); if(!e) return;
+  const it = e.inventario.find(i=>i.nome===nome); if(!it) return;
+  qtd = qtd||1;
+  it.qtd -= qtd;
+  if(it.qtd <= 0) e.inventario = e.inventario.filter(i=>i!==it);
+  registrar('item', e, `Perdeu/usou item: ${qtd}x ${nome}`, -qtd);
+  salvar(); render();
+}
+function ganharOuro(id, qtd){
+  const e = achar(id); if(!e) return;
+  e.ouro = Math.max(0, e.ouro + qtd);
+  registrar('item', e, `${qtd>=0?'Ganhou':'Gastou'} ${Math.abs(qtd)} de ouro. Total: ${e.ouro}`, qtd);
+  salvar(); render();
+}
+function descansar(id){
+  const e = achar(id); if(!e) return;
+  e.vida = e.vidaMax; e.mana = e.manaMax; e.furtividade = e.furtividadeMax;
+  registrar('outro', e, 'Descansou: vida, mana e furtividade restauradas', null);
+  salvar(); render();
+}
+function ganharXP(id, qtd){
+  const e = achar(id); if(!e) return;
+  e.xp += qtd;
+  let subiu = false;
+  while(e.xp >= e.nivel*100){
+    e.xp -= e.nivel*100; e.nivel++; subiu = true;
+    e.vidaMax += 10; e.manaMax += 5; e.vida = e.vidaMax; e.mana = e.manaMax;
+    e.ataque += 1; e.poder += 1;
+  }
+  registrar('outro', e, `Ganhou ${qtd} XP` + (subiu?` ⭐ SUBIU para o nível ${e.nivel}!`:`. XP: ${e.xp}/${e.nivel*100}`), qtd);
+  salvar(); render();
+}
+function achar(id){ return db.entidades.find(e=>e.id===id); }
+
+/* ================== MODAIS ================== */
+function abrirModal(html){ document.getElementById('modal').innerHTML = html; document.getElementById('modalFundo').classList.add('aberto'); }
+function fecharModal(){ document.getElementById('modalFundo').classList.remove('aberto'); }
+document.getElementById('modalFundo').addEventListener('mousedown', e=>{ if(e.target.id==='modalFundo') fecharModal(); });
+
+function formEntidade(tipo, e){
+  const n = e || {
+    nome:'', classe:'', raca:'', nivel:1, xp:0,
+    vidaMax:50, manaMax:20, furtividadeMax:10,
+    ataque:8, defesa:3, poder:5, magiaPoder:5, velocidade:5,
+    ouro:0, notas:'', magias:[], inventario:[]
+  };
+  abrirModal(`
+    <h2>${e?'Editar':'Novo'} ${tipo==='monstro'?'Monstro':'Personagem'}</h2>
+    <form onsubmit="event.preventDefault(); salvarEntidade('${tipo}','${e?e.id:''}')">
+      <div class="linha">
+        <div><label>Nome</label><input id="f_nome" value="${esc(n.nome)}" required></div>
+        <div><label>${tipo==='monstro'?'Tipo/Espécie':'Classe'}</label><input id="f_classe" value="${esc(n.classe)}"></div>
+        <div><label>${tipo==='monstro'?'Perigo':'Raça'}</label><input id="f_raca" value="${esc(n.raca)}"></div>
+      </div>
+      <div class="linha">
+        <div><label>Nível</label><input type="number" id="f_nivel" value="${n.nivel}" min="1"></div>
+        <div><label>Vida máx.</label><input type="number" id="f_vidaMax" value="${n.vidaMax}" min="1"></div>
+        <div><label>Mana máx.</label><input type="number" id="f_manaMax" value="${n.manaMax}" min="0"></div>
+        <div><label>Furtividade máx.</label><input type="number" id="f_furtMax" value="${n.furtividadeMax}" min="0"></div>
+      </div>
+      <div class="linha">
+        <div><label>Ataque (dano)</label><input type="number" id="f_ataque" value="${n.ataque}"></div>
+        <div><label>Defesa</label><input type="number" id="f_defesa" value="${n.defesa}"></div>
+        <div><label>Pontos de poder</label><input type="number" id="f_poder" value="${n.poder}"></div>
+        <div><label>Poder mágico</label><input type="number" id="f_magiaPoder" value="${n.magiaPoder}"></div>
+        <div><label>Velocidade</label><input type="number" id="f_vel" value="${n.velocidade}"></div>
+        <div><label>Ouro</label><input type="number" id="f_ouro" value="${n.ouro}"></div>
+      </div>
+      <label>Magias (uma por linha: Nome | custo de mana | dano)</label>
+      <textarea id="f_magias" rows="4" placeholder="Bola de Fogo | 8 | 20&#10;Cura Leve | 5 | 0">${esc(n.magias.map(m=>`${m.nome} | ${m.custo} | ${m.dano}`).join('\n'))}</textarea>
+      <label>Notas / história</label>
+      <textarea id="f_notas" rows="3">${esc(n.notas)}</textarea>
+      <div class="btns" style="margin-top:14px">
+        <button class="b pri" type="submit">Salvar</button>
+        <button class="b" type="button" onclick="fecharModal()">Cancelar</button>
+      </div>
+    </form>`);
+}
+
+function salvarEntidade(tipo, id){
+  const v = x => document.getElementById(x).value;
+  const num = x => parseInt(v(x))||0;
+  const magias = v('f_magias').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+    const p = l.split('|').map(s=>s.trim());
+    return { nome:p[0], custo:parseInt(p[1])||0, dano:parseInt(p[2])||0 };
+  });
+  const dados = {
+    nome:v('f_nome'), classe:v('f_classe'), raca:v('f_raca'),
+    nivel:num('f_nivel')||1,
+    vidaMax:num('f_vidaMax')||1, manaMax:num('f_manaMax'), furtividadeMax:num('f_furtMax'),
+    ataque:num('f_ataque'), defesa:num('f_defesa'), poder:num('f_poder'),
+    magiaPoder:num('f_magiaPoder'), velocidade:num('f_vel'), ouro:num('f_ouro'),
+    notas:v('f_notas'), magias
+  };
+  if(id){
+    const e = achar(id);
+    Object.assign(e, dados);
+    e.vida = clamp(e.vida,0,e.vidaMax); e.mana = clamp(e.mana,0,e.manaMax);
+    e.furtividade = clamp(e.furtividade,0,e.furtividadeMax);
+    registrar('outro', e, 'Ficha editada', null);
+  } else {
+    const e = { id:uid(), tipo, xp:0, inventario:[], ...dados,
+      vida:dados.vidaMax, mana:dados.manaMax, furtividade:dados.furtividadeMax };
+    db.entidades.push(e);
+    registrar('outro', e, `${tipo==='monstro'?'Monstro':'Personagem'} criado`, null);
+  }
+  salvar(); fecharModal(); render();
+}
+
+function excluirEntidade(id){
+  const e = achar(id);
+  if(!confirm(`Excluir ${e.nome}? (os registros no banco continuam)`)) return;
+  registrar('outro', e, 'Foi excluído', null);
+  db.entidades = db.entidades.filter(x=>x.id!==id);
+  salvar(); render();
+}
+
+function modalDano(id){
+  const e = achar(id);
+  abrirModal(`
+    <h2>💥 Dano em ${esc(e.nome)}</h2>
+    <form onsubmit="event.preventDefault(); aplicarDano('${id}')">
+      <div class="linha">
+        <div><label>Quantidade</label><input type="number" id="d_qtd" min="0" value="5" required></div>
+        <div><label>Tipo</label>
+          <select id="d_tipo"><option value="fisico">Físico (defesa reduz)</option><option value="magico">Mágico</option><option value="veneno">Veneno</option><option value="fogo">Fogo</option><option value="verdadeiro">Verdadeiro</option></select></div>
+      </div>
+      <label>Origem (quem/o que causou)</label>
+      <input id="d_origem" list="listaNomes" placeholder="Ex.: Goblin, armadilha...">
+      <datalist id="listaNomes">${db.entidades.map(x=>`<option value="${esc(x.nome)}">`).join('')}</datalist>
+      <div class="btns" style="margin-top:14px">
+        <button class="b dano" type="submit">Aplicar dano</button>
+        <button class="b" type="button" onclick="fecharModal()">Cancelar</button>
+      </div>
+    </form>`);
+}
+function aplicarDano(id){
+  receberDano(id, +document.getElementById('d_qtd').value, document.getElementById('d_tipo').value, document.getElementById('d_origem').value.trim());
+  fecharModal();
+}
+
+function modalCura(id){
+  const e = achar(id);
+  abrirModal(`
+    <h2>💚 Curar / Mana — ${esc(e.nome)}</h2>
+    <div class="linha">
+      <div><label>Quantidade</label><input type="number" id="c_qtd" min="1" value="10"></div>
+    </div>
+    <div class="btns" style="margin-top:14px">
+      <button class="b cura" onclick="curar('${id}', +document.getElementById('c_qtd').value); fecharModal()">Curar vida</button>
+      <button class="b" onclick="recuperarMana('${id}', +document.getElementById('c_qtd').value); fecharModal()">Recuperar mana</button>
+      <button class="b" onclick="fecharModal()">Cancelar</button>
+    </div>`);
+}
+
+function modalItem(id){
+  const e = achar(id);
+  abrirModal(`
+    <h2>🎒 Item / Ouro — ${esc(e.nome)}</h2>
+    <form onsubmit="event.preventDefault(); aplicarItem('${id}')">
+      <div class="linha">
+        <div style="grid-column:span 2"><label>Nome do item</label><input id="i_nome" required placeholder="Poção de Cura, Espada..."></div>
+        <div><label>Qtd</label><input type="number" id="i_qtd" value="1" min="1"></div>
+      </div>
+      <label>Descrição (opcional)</label><input id="i_desc" placeholder="+5 ataque, cura 20...">
+      <div class="btns" style="margin-top:14px">
+        <button class="b pri" type="submit">Dar item</button>
+        <button class="b" type="button" onclick="fecharModal()">Cancelar</button>
+      </div>
+    </form>
+    <hr style="border-color:var(--borda);margin:16px 0">
+    <label>Ouro (use negativo para gastar)</label>
+    <div style="display:flex;gap:8px">
+      <input type="number" id="i_ouro" value="10">
+      <button class="b" onclick="ganharOuro('${id}', +document.getElementById('i_ouro').value); fecharModal()">Aplicar</button>
+    </div>`);
+}
+function aplicarItem(id){
+  darItem(id, document.getElementById('i_nome').value.trim(), +document.getElementById('i_qtd').value, document.getElementById('i_desc').value.trim());
+  fecharModal();
+}
+
+function modalMagia(id){
+  const e = achar(id);
+  if(!e.magias.length){ alert('Esta ficha não tem magias. Edite e adicione.'); return; }
+  abrirModal(`
+    <h2>✨ Magias de ${esc(e.nome)}</h2>
+    <p style="color:var(--suave)">Mana: ${e.mana}/${e.manaMax}</p>
+    <label>Alvo (opcional)</label>
+    <select id="m_alvo"><option value="">— nenhum —</option>
+      ${db.entidades.filter(x=>x.id!==id).map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join('')}
+    </select>
+    <div style="margin-top:12px">
+      ${e.magias.map((m,i)=>`
+        <div class="btns" style="justify-content:space-between;align-items:center;border-bottom:1px solid var(--borda);padding:6px 0">
+          <span><b>${esc(m.nome)}</b> <small style="color:var(--suave)">custo ${m.custo} · dano ${m.dano}</small></span>
+          <button class="b pri" onclick="lancarMagia('${id}',${i})">Lançar</button>
+        </div>`).join('')}
+    </div>
+    <div class="btns" style="margin-top:14px"><button class="b" onclick="fecharModal()">Fechar</button></div>`);
+}
+function lancarMagia(id, idx){
+  const e = achar(id), m = e.magias[idx];
+  const alvoId = document.getElementById('m_alvo').value;
+  if(!gastarMana(id, m.custo, m.nome)) return;
+  if(alvoId && m.dano>0){
+    const bonus = Math.floor(e.magiaPoder/2);
+    receberDano(alvoId, m.dano + bonus, 'magico', `${e.nome} (${m.nome})`);
+  }
+  fecharModal();
+}
+
+function modalAtaque(id){
+  const e = achar(id);
+  const alvos = db.entidades.filter(x=>x.id!==id && x.vida>0);
+  if(!alvos.length){ alert('Não há alvos vivos.'); return; }
+  abrirModal(`
+    <h2>⚔️ Ataque de ${esc(e.nome)}</h2>
+    <label>Alvo</label>
+    <select id="a_alvo">${alvos.map(x=>`<option value="${x.id}">${esc(x.nome)} (vida ${x.vida}/${x.vidaMax})</option>`).join('')}</select>
+    <label><input type="checkbox" id="a_furt" style="width:auto"> Ataque furtivo (gasta 3 de furtividade, dano x2)</label>
+    <div class="btns" style="margin-top:14px">
+      <button class="b dano" onclick="executarAtaque('${id}')">Atacar (rolar d6)</button>
+      <button class="b" onclick="fecharModal()">Cancelar</button>
+    </div>`);
+}
+function executarAtaque(id){
+  const e = achar(id);
+  const alvoId = document.getElementById('a_alvo').value;
+  const furt = document.getElementById('a_furt').checked;
+  const d6 = 1+Math.floor(Math.random()*6);
+  let dano = e.ataque + e.poder + d6;
+  if(furt){
+    if(e.furtividade < 3){ alert('Furtividade insuficiente!'); return; }
+    e.furtividade -= 3; dano *= 2;
+    registrar('furtividade', e, `Ataque furtivo (-3 furtividade). Furtividade: ${e.furtividade}/${e.furtividadeMax}`, 3);
+  }
+  receberDano(alvoId, dano, 'fisico', `${e.nome} (d6=${d6}${furt?', furtivo':''})`);
+  fecharModal();
+}
+
+function modalFurtividade(id){
+  const e = achar(id);
+  abrirModal(`
+    <h2>🥷 Furtividade — ${esc(e.nome)}</h2>
+    <p style="color:var(--suave)">Atual: ${e.furtividade}/${e.furtividadeMax}</p>
+    <div class="linha"><div><label>Quantidade</label><input type="number" id="s_qtd" value="2" min="1"></div></div>
+    <div class="btns" style="margin-top:14px">
+      <button class="b" onclick="mudarFurt('${id}', -(+document.getElementById('s_qtd').value))">Gastar</button>
+      <button class="b" onclick="mudarFurt('${id}', +document.getElementById('s_qtd').value)">Recuperar</button>
+      <button class="b" onclick="fecharModal()">Cancelar</button>
+    </div>`);
+}
+function mudarFurt(id, delta){
+  const e = achar(id);
+  const antes = e.furtividade;
+  e.furtividade = clamp(e.furtividade + delta, 0, e.furtividadeMax);
+  registrar('furtividade', e, `Furtividade ${delta<0?'gasta':'recuperada'}: ${antes} → ${e.furtividade}`, delta);
+  salvar(); fecharModal(); render();
+}
+
+function modalXP(id){
+  const e = achar(id);
+  abrirModal(`
+    <h2>⭐ XP — ${esc(e.nome)}</h2>
+    <p style="color:var(--suave)">Nível ${e.nivel} · XP ${e.xp}/${e.nivel*100}</p>
+    <div class="linha"><div><label>XP ganho</label><input type="number" id="x_qtd" value="50" min="1"></div></div>
+    <div class="btns" style="margin-top:14px">
+      <button class="b pri" onclick="ganharXP('${id}', +document.getElementById('x_qtd').value); fecharModal()">Dar XP</button>
+      <button class="b" onclick="fecharModal()">Cancelar</button>
+    </div>`);
+}
+
+/* ================== RENDER ================== */
+let abaAtual = 'personagens';
+let filtroBanco = { tipo:'', entidade:'', texto:'' };
+
+function barra(classe, atual, max, rotulo){
+  const pct = max>0 ? clamp(atual/max*100,0,100) : 0;
+  return `<div class="barra ${classe}"><div style="width:${pct}%"></div><span>${rotulo} ${atual}/${max}</span></div>`;
+}
+
+function cardEntidade(e){
+  const morto = e.vida<=0;
+  return `
+  <div class="card ${morto?'mortos':''}">
+    <h3>${esc(e.nome)} ${morto?'💀':''}</h3>
+    <span class="tag ${e.tipo==='monstro'?'monstro':'heroi'}">${e.tipo==='monstro'?'Monstro':'Herói'}</span>
+    ${e.classe?`<span class="tag">${esc(e.classe)}</span>`:''}
+    ${e.raca?`<span class="tag">${esc(e.raca)}</span>`:''}
+    <span class="tag">Nv ${e.nivel}</span>
+    <div style="margin-top:10px">
+      ${barra('vida', e.vida, e.vidaMax, '❤️')}
+      ${barra('mana', e.mana, e.manaMax, '🔷')}
+      ${barra('furt', e.furtividade, e.furtividadeMax, '🥷')}
+    </div>
+    <div class="stats">
+      <div class="stat"><b>${e.ataque}</b><small>Ataque</small></div>
+      <div class="stat"><b>${e.defesa}</b><small>Defesa</small></div>
+      <div class="stat"><b>${e.poder}</b><small>Poder</small></div>
+      <div class="stat"><b>${e.magiaPoder}</b><small>Mágico</small></div>
+      <div class="stat"><b>${e.velocidade}</b><small>Veloc.</small></div>
+      <div class="stat"><b>${e.ouro}</b><small>Ouro</small></div>
+    </div>
+    ${e.tipo!=='monstro'?`<small style="color:var(--suave)">XP ${e.xp}/${e.nivel*100}</small>`:''}
+    ${e.magias.length?`<div class="inv">${e.magias.map(m=>`<span class="tag">✨ ${esc(m.nome)}</span>`).join('')}</div>`:''}
+    <div class="inv">
+      ${e.inventario.length? e.inventario.map(i=>`<span class="item" title="${esc(i.desc)} — clique para remover 1" onclick="tirarItem('${e.id}','${esc(i.nome).replace(/'/g,"\\'")}',1)">${esc(i.nome)} x${i.qtd}</span>`).join('') : '<small style="color:var(--suave)">Inventário vazio</small>'}
+    </div>
+    ${e.notas?`<p style="font-size:12px;color:var(--suave);margin:8px 0 0">${esc(e.notas)}</p>`:''}
+    <div class="btns">
+      <button class="b" onclick="modalAtaque('${e.id}')">⚔️ Atacar</button>
+      <button class="b dano" onclick="modalDano('${e.id}')">💥 Dano</button>
+      <button class="b cura" onclick="modalCura('${e.id}')">💚 Curar</button>
+      <button class="b" onclick="modalMagia('${e.id}')">✨ Magia</button>
+      <button class="b" onclick="modalFurtividade('${e.id}')">🥷 Furt.</button>
+      <button class="b" onclick="modalItem('${e.id}')">🎒 Item</button>
+      ${e.tipo!=='monstro'?`<button class="b" onclick="modalXP('${e.id}')">⭐ XP</button>`:''}
+      <button class="b" onclick="descansar('${e.id}')">🛏️ Descansar</button>
+      <button class="b" onclick="formEntidade('${e.tipo}', achar('${e.id}'))">✏️ Editar</button>
+      <button class="b perigo" onclick="excluirEntidade('${e.id}')">🗑️</button>
+    </div>
+  </div>`;
+}
+
+function telaLista(tipo){
+  const lista = db.entidades.filter(e=>e.tipo===tipo);
+  return `
+    <div class="toolbar">
+      <button class="b pri" onclick="formEntidade('${tipo}')">+ Novo ${tipo==='monstro'?'monstro':'personagem'}</button>
+      ${tipo==='monstro'?`<button class="b" onclick="modeloMonstros()">📜 Adicionar monstros prontos</button>`:''}
+    </div>
+    ${lista.length? `<div class="grid">${lista.map(cardEntidade).join('')}</div>` :
+      `<div class="vazio">Nenhum ${tipo==='monstro'?'monstro':'personagem'} ainda. Clique em "+ Novo".</div>`}`;
+}
+
+function telaBanco(){
+  let regs = db.banco.filter(r=>
+    (!filtroBanco.tipo || r.tipo===filtroBanco.tipo) &&
+    (!filtroBanco.entidade || r.entidadeId===filtroBanco.entidade) &&
+    (!filtroBanco.texto || r.texto.toLowerCase().includes(filtroBanco.texto.toLowerCase()) || r.entidade.toLowerCase().includes(filtroBanco.texto.toLowerCase()))
+  );
+  const totalDano = regs.filter(r=>r.tipo==='dano').reduce((s,r)=>s+(r.valor||0),0);
+  const totalCura = regs.filter(r=>r.tipo==='cura').reduce((s,r)=>s+(r.valor||0),0);
+  const nomes = {};
+  db.banco.forEach(r=>nomes[r.entidadeId]=r.entidade);
+  return `
+    <div class="toolbar">
+      <input id="fb_texto" placeholder="🔎 Buscar..." value="${esc(filtroBanco.texto)}" oninput="filtroBanco.texto=this.value; renderBancoTabela()">
+      <select onchange="filtroBanco.tipo=this.value; render()">
+        <option value="">Todos os tipos</option>
+        ${['dano','cura','item','magia','mana','furtividade','outro'].map(t=>`<option value="${t}" ${filtroBanco.tipo===t?'selected':''}>${t}</option>`).join('')}
+      </select>
+      <select onchange="filtroBanco.entidade=this.value; render()">
+        <option value="">Todos</option>
+        ${Object.entries(nomes).map(([k,v])=>`<option value="${k}" ${filtroBanco.entidade===k?'selected':''}>${esc(v)}</option>`).join('')}
+      </select>
+      <button class="b" onclick="exportar()">⬇️ Exportar backup</button>
+      <button class="b" onclick="document.getElementById('imp').click()">⬆️ Importar</button>
+      <input type="file" id="imp" accept=".json" style="display:none" onchange="importar(this)">
+      <button class="b perigo" onclick="limparBanco()">Limpar registros</button>
+    </div>
+    <p style="color:var(--suave)">${regs.length} registros · Dano total: <b class="log-dano">${totalDano}</b> · Cura total: <b class="log-cura">${totalCura}</b></p>
+    <div class="tabela">
+      <table>
+        <thead><tr><th>Data</th><th>Quem</th><th>Tipo</th><th>O que aconteceu</th></tr></thead>
+        <tbody id="bancoCorpo">${linhasBanco(regs)}</tbody>
+      </table>
+    </div>`;
+}
+function linhasBanco(regs){
+  if(!regs.length) return `<tr><td colspan="4" class="vazio">Nenhum registro.</td></tr>`;
+  return regs.slice(0,500).map(r=>`
+    <tr><td>${esc(r.data)}</td><td><b>${esc(r.entidade)}</b></td>
+    <td class="log-${['dano','cura','item'].includes(r.tipo)?r.tipo:'outro'}">${esc(r.tipo)}</td>
+    <td>${esc(r.texto)}</td></tr>`).join('');
+}
+function renderBancoTabela(){
+  const regs = db.banco.filter(r=>
+    (!filtroBanco.tipo || r.tipo===filtroBanco.tipo) &&
+    (!filtroBanco.entidade || r.entidadeId===filtroBanco.entidade) &&
+    (!filtroBanco.texto || r.texto.toLowerCase().includes(filtroBanco.texto.toLowerCase()) || r.entidade.toLowerCase().includes(filtroBanco.texto.toLowerCase()))
+  );
+  document.getElementById('bancoCorpo').innerHTML = linhasBanco(regs);
+}
+
+function telaDados(){
+  return `
+    <div class="card" style="max-width:480px">
+      <h3>🎲 Rolar dados</h3>
+      <div class="btns" style="margin:10px 0">
+        ${[4,6,8,10,12,20,100].map(l=>`<button class="b" onclick="rolar(${l})">d${l}</button>`).join('')}
+      </div>
+      <div id="resDado" style="font-size:42px;text-align:center;color:var(--ouro);padding:20px">—</div>
+      <div id="histDado" style="color:var(--suave);font-size:13px"></div>
+    </div>`;
+}
+let histDados = [];
+function rolar(lados){
+  const r = 1+Math.floor(Math.random()*lados);
+  histDados.unshift(`d${lados}: ${r}`); histDados = histDados.slice(0,12);
+  document.getElementById('resDado').textContent = r + (lados===20&&r===20?' 🔥':'') + (lados===20&&r===1?' 💀':'');
+  document.getElementById('histDado').textContent = 'Últimas: ' + histDados.join(' · ');
+}
+
+function render(){
+  const c = document.getElementById('conteudo');
+  if(abaAtual==='personagens') c.innerHTML = telaLista('personagem');
+  else if(abaAtual==='monstros') c.innerHTML = telaLista('monstro');
+  else if(abaAtual==='banco') c.innerHTML = telaBanco();
+  else c.innerHTML = telaDados();
+}
+
+document.getElementById('nav').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  abaAtual = b.dataset.aba;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('ativo', x===b));
+  render();
+});
+
+/* ================== EXTRAS ================== */
+function modeloMonstros(){
+  const lista = [
+    {nome:'Goblin', classe:'Humanoide', raca:'Baixo', nivel:1, vidaMax:20, manaMax:0, furtividadeMax:8, ataque:5, defesa:1, poder:2, magiaPoder:0, velocidade:6, ouro:5, magias:[]},
+    {nome:'Esqueleto', classe:'Morto-vivo', raca:'Médio', nivel:2, vidaMax:35, manaMax:0, furtividadeMax:2, ataque:7, defesa:3, poder:3, magiaPoder:0, velocidade:4, ouro:8, magias:[]},
+    {nome:'Lobo Sombrio', classe:'Fera', raca:'Médio', nivel:3, vidaMax:45, manaMax:0, furtividadeMax:12, ataque:10, defesa:2, poder:4, magiaPoder:0, velocidade:9, ouro:0, magias:[]},
+    {nome:'Mago Corrompido', classe:'Humanoide', raca:'Alto', nivel:5, vidaMax:60, manaMax:50, furtividadeMax:6, ataque:4, defesa:2, poder:6, magiaPoder:14, velocidade:5, ouro:40, magias:[{nome:'Raio Negro',custo:10,dano:25},{nome:'Drenar Vida',custo:8,dano:15}]},
+    {nome:'Dragão Jovem', classe:'Dragão', raca:'Mortal', nivel:10, vidaMax:250, manaMax:80, furtividadeMax:3, ataque:25, defesa:12, poder:20, magiaPoder:15, velocidade:7, ouro:500, magias:[{nome:'Sopro de Fogo',custo:20,dano:60}]}
+  ];
+  lista.forEach(m=>{
+    const e = { id:uid(), tipo:'monstro', xp:0, inventario:[], notas:'', ...m,
+      vida:m.vidaMax, mana:m.manaMax, furtividade:m.furtividadeMax };
+    db.entidades.push(e);
+    registrar('outro', e, 'Monstro criado (modelo pronto)', null);
+  });
+  salvar(); render();
+}
+
+function exportar(){
+  const blob = new Blob([JSON.stringify(db,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'rpg-backup.json';
+  a.click();
+}
+function importar(input){
+  const f = input.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const d = JSON.parse(r.result);
+      if(!d.entidades || !d.banco) throw 0;
+      if(!confirm('Isso substitui todos os dados atuais. Continuar?')) return;
+      db = d; salvar(); render();
+    }catch(e){ alert('Arquivo inválido.'); }
+  };
+  r.readAsText(f);
+}
+function limparBanco(){
+  if(!confirm('Apagar TODOS os registros do banco?')) return;
+  db.banco = []; salvar(); render();
+}
+
+carregar();
+render();
+</script>
+</body>
+</html>
